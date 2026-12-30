@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pageScript, statusFromState, samePage, OrcaBrowser, loadAllSiteConfigs, SITES } from '../adapters/browser.mjs'
+import { fileURLToPath } from 'node:url'
+import { pageScript, statusFromState, samePage, OrcaBrowser, loadAllSiteConfigs, resolveCli, SITES } from '../adapters/browser.mjs'
+
+test('Windows 下使用资源目录里的 CLI，避免从工作目录启动同名桌面程序', () => {
+  const env = { ORCA_APP_RESOURCES_PATH: 'C:\\Program Files\\Orca\\resources\\' }
+  assert.equal(resolveCli(env, 'win32'), 'C:\\Program Files\\Orca\\resources\\bin\\orca.exe')
+  assert.equal(resolveCli({ ...env, ORCA_CLI_COMMAND: 'custom-orca' }, 'win32'), 'custom-orca')
+})
+
+test('没有资源目录或不在 Windows 时仍按命令名查找 CLI', () => {
+  assert.equal(resolveCli({}, 'win32'), 'orca')
+  assert.equal(resolveCli({ ORCA_APP_RESOURCES_PATH: '/app/resources' }, 'linux'), 'orca')
+  assert.equal(resolveCli({ ORCA_CLI_COMMAND: '/custom/orca' }, 'darwin'), '/custom/orca')
+})
 
 /* 假 CLI：按页返回脚本化状态，记录调用 */
 function fakeCli(plan) {
@@ -95,7 +108,7 @@ test('stripPrefix 去掉站点自带的「XXX 说：」前缀', () => {
 })
 
 test('三家的选择器配置都能加载，输入框 / 回复节点 / 登录标记齐全', async () => {
-  const root = new URL('..', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const configs = await loadAllSiteConfigs(root);
   for (const site of SITES) {
     const cfg = configs[site];

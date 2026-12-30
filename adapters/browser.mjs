@@ -16,7 +16,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile, mkdir, copyFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { join, dirname, win32 } from 'node:path';
 import C from '../council.js';
 
 export const SITES = ['chatgpt', 'gemini', 'doubao'];
@@ -39,8 +39,13 @@ export async function loadAllSiteConfigs(root) {
   return out;
 }
 
-export function resolveCli(env = process.env) {
-  return env.ORCA_CLI_COMMAND || 'orca';
+export function resolveCli(env = process.env, platform = process.platform) {
+  if (env.ORCA_CLI_COMMAND) return env.ORCA_CLI_COMMAND;
+  // Windows 下工作目录可能是 Orca 安装目录，直接查找 orca 会先命中桌面程序。
+  if (platform === 'win32' && env.ORCA_APP_RESOURCES_PATH) {
+    return win32.join(env.ORCA_APP_RESOURCES_PATH, 'bin', 'orca.exe');
+  }
+  return 'orca';
 }
 
 /* ---------------- 命令行调用 ---------------- */
